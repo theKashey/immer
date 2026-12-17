@@ -217,7 +217,11 @@ export let getFinalValue = (state: ImmerState): any =>
 const arrayValues = Array[PROTOTYPE][Symbol.iterator]
 
 /*#__PURE__*/
-export function shallowCopy(base: any, strict: StrictMode) {
+export function shallowCopy(
+	base: any,
+	strict: StrictMode,
+	touchedKey?: PropertyKey
+) {
 	if (isMap(base)) {
 		return new Map(base)
 	}
@@ -283,7 +287,21 @@ export function shallowCopy(base: any, strict: StrictMode) {
 		// perform a sloppy copy
 		const proto = getPrototypeOf(base)
 		if (proto !== null && isPlain) {
-			return {...base} // assumption: better inner class optimization than the assign below
+			// A record with integer keys, such as entities by numeric id, is cloned by
+			// V8 with one memory copy in `Object.assign`. A spread does that only while
+			// this line has seen a single shape of object, and then goes key by key.
+			// With many string keys the spread is the faster one.
+			// `Object.assign` would call the `__proto__` setter for an own `__proto__`.
+			if (
+				typeof touchedKey === "string" &&
+				// Most keys are names: skip the number conversion for those
+				touchedKey.charCodeAt(0) < 58 &&
+				isArrayIndex(touchedKey) &&
+				!O[PROTOTYPE].hasOwnProperty.call(base, "__proto__")
+			) {
+				return O.assign({}, base)
+			}
+			return {...base}
 		}
 		const obj = O.create(proto)
 		return O.assign(obj, base)

@@ -214,7 +214,7 @@ export const objectTraps: ProxyHandler<ProxyState> = {
 			// special case, if we assigning the original value to a draft, we can ignore the assignment
 			const currentState: ProxyObjectState = current?.[DRAFT_STATE]
 			if (currentState && currentState.base_ === value) {
-				prepareCopy(state)
+				prepareCopy(state, prop)
 				state.copy_![prop] = value
 				// The property still holds its base value, so nothing was assigned
 				// and nothing was deleted. `false` here reads as a deletion later.
@@ -226,7 +226,7 @@ export const objectTraps: ProxyHandler<ProxyState> = {
 				(value !== undefined || has(state.base_, prop, state.type_))
 			)
 				return true
-			prepareCopy(state)
+			prepareCopy(state, prop)
 			markChanged(state)
 		}
 
@@ -247,7 +247,7 @@ export const objectTraps: ProxyHandler<ProxyState> = {
 		return true
 	},
 	deleteProperty(state, prop: string) {
-		prepareCopy(state)
+		prepareCopy(state, prop)
 		// The `undefined` check is a fast path for pre-existing keys.
 		if (peek(state.base_, prop) !== undefined || prop in state.base_) {
 			state.assigned_!.set(prop, false)
@@ -406,14 +406,15 @@ export function markChanged(state: ImmerState) {
 	}
 }
 
-export function prepareCopy(state: ImmerState) {
+export function prepareCopy(state: ImmerState, touchedKey?: PropertyKey) {
 	if (!state.copy_) {
 		// Actually create the `assigned_` map now that we
 		// know this is a modified draft.
 		state.assigned_ = new Map()
 		state.copy_ = shallowCopy(
 			state.base_,
-			state.scope_.immer_.useStrictShallowCopy_
+			state.scope_.immer_.useStrictShallowCopy_,
+			touchedKey ?? (state as ProxyState).childKey_
 		)
 		const childDraft = (state as ProxyState).childDraft_
 		if (childDraft !== undefined) {
