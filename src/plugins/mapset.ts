@@ -27,9 +27,8 @@ import {
 // while keeping the runtime feature detect accurate. (#1273)
 const _globalIterator = (globalThis as any).Iterator as
 	| undefined
-	| { from: <T>(iterable: Iterator<T>) => IterableIterator<T> }
-const hasIteratorFrom =
-	typeof _globalIterator?.from === "function"
+	| {from: <T>(iterable: Iterator<T>) => IterableIterator<T>}
+const hasIteratorFrom = typeof _globalIterator?.from === "function"
 
 export function enableMapSet() {
 	class DraftMap extends Map {
@@ -333,6 +332,17 @@ export function enableMapSet() {
 
 	function prepareSetCopy(state: SetState) {
 		if (!state.copy_) {
+			let draftable = false
+			for (const value of state.base_) {
+				if (isDraftable(value)) {
+					draftable = true
+					break
+				}
+			}
+			if (!draftable) {
+				state.copy_ = new Set(state.base_)
+				return
+			}
 			// create drafts for all entries to preserve insertion order
 			state.copy_ = new Set()
 			state.base_.forEach(value => {
@@ -355,6 +365,14 @@ export function enableMapSet() {
 		// For sets we clone before iterating, otherwise we can get in endless loop due to modifying during iteration, see #628
 		// To preserve insertion order in all cases we then clear the set
 		if (target.type_ === ArchType.Set && target.copy_) {
+			let changed = false
+			for (const value of target.copy_) {
+				if (getValue(value) !== value) {
+					changed = true
+					break
+				}
+			}
+			if (!changed) return
 			const copy = new Set(target.copy_)
 			target.copy_.clear()
 			copy.forEach(value => {
