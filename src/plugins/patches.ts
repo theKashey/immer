@@ -1,5 +1,6 @@
 import {immerable} from "../immer"
 import {
+	baseValues,
 	ImmerState,
 	Patch,
 	SetState,
@@ -185,7 +186,8 @@ export function enablePatches() {
 		patches: Patch[],
 		inversePatches: Patch[]
 	) {
-		let {base_, assigned_} = state
+		const {assigned_} = state
+		let base_ = baseValues(state)
 		let copy_ = state.copy_!
 
 		// Reduce complexity by ensuring `base` is never longer.
@@ -262,7 +264,8 @@ export function enablePatches() {
 		patches: Patch[],
 		inversePatches: Patch[]
 	) {
-		const {base_, copy_, type_} = state
+		const {copy_, type_} = state
+		const base_ = baseValues(state)
 		each(state.assigned_!, (key, assignedValue) => {
 			const origValue = get(base_, key, type_)
 			const value = get(copy_!, key, type_)

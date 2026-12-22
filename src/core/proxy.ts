@@ -4,6 +4,7 @@ import {
 	isDraftable,
 	shallowCopy,
 	latest,
+	baseValues,
 	ImmerBaseState,
 	ImmerState,
 	Drafted,
@@ -364,7 +365,7 @@ function isRelocatedBaseRef(state: ImmerState, prop: PropertyKey, value: any) {
 	// Built on first use: most producers never read an element after a
 	// reordering call, and building the set is O(n)
 	const arrayState = state as ProxyArrayState
-	return (arrayState.baseRefs_ ??= new Set(arrayState.base_)).has(value)
+	return (arrayState.baseRefs_ ??= new Set(baseValues(arrayState))).has(value)
 }
 
 function readPropFromProto(state: ImmerState, source: any, prop: PropertyKey) {
@@ -412,8 +413,13 @@ export function prepareCopy(state: ImmerState, key?: PropertyKey) {
 		// Actually create the `assigned_` map now that we
 		// know this is a modified draft.
 		state.assigned_ = new Map()
+		if ((state as ProxyState).baseIsDraft_) {
+			// A child the outer draft has created but not stored yet
+			const outer: ProxyState = state.base_[DRAFT_STATE]
+			if (outer.childDraft_ !== undefined) prepareCopy(outer)
+		}
 		state.copy_ = shallowCopy(
-			state.base_,
+			baseValues(state),
 			state.scope_.immer_.useStrictShallowCopy_,
 			state.type_ === ArchType.Object && isIndexKey(key)
 		)

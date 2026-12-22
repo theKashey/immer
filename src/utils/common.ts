@@ -202,6 +202,11 @@ export let getProxyDraft = <T extends any>(value: T): ImmerState | null => {
 /*#__PURE__*/
 export let latest = (state: ImmerState): any => state.copy_ || state.base_
 
+// The values the base holds. If the base is a draft of an outer produce, reading
+// it directly would create a draft of every child that is read.
+export let baseValues = (state: any): any =>
+	state.baseIsDraft_ ? latest(state.base_[DRAFT_STATE]) : state.base_
+
 export let getValue = <T extends object>(value: T): T => {
 	const proxyDraft = getProxyDraft(value)
 	// Use the copy only if the draft was actually modified. An unmodified
